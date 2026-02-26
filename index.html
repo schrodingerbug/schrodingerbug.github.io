@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NumberMachine Calculator</title>
+<link rel="icon" href="favicon.ico">
+<style>
+:root{
+--bg:#121212;
+--calc:#1e1e1e;
+--btn:#2d2d2d;
+--btn-hover:#3d3d3d;
+--btn-active:#4d4d4d;
+--accent:#ff6b00;
+--equal:#00b894;
+--clear:#d63031;
+--display-bg:#000000;
+--text:#ffffff;
+}
+body{
+background:var(--bg);
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+height:100vh;
+margin:0;
+font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+color:var(--text);
+}
+.calculator{
+width:350px;
+background:var(--calc);
+padding:15px;
+border-radius:0;
+box-shadow:0 10px 30px rgba(0,0,0,0.5);
+border: 1px solid #333;
+}
+.mode{
+text-align:right;
+font-size:12px;
+margin-bottom:8px;
+cursor:pointer;
+color:var(--accent);
+font-weight:bold;
+}
+.display{
+width:100%;
+height:80px;
+margin-bottom:15px;
+font-size:28px;
+text-align:right;
+padding:10px;
+border:none;
+background:var(--display-bg);
+color:var(--equal);
+border-radius:0;
+box-sizing:border-box;
+outline:none;
+}
+.buttons{
+display:grid;
+grid-template-columns:repeat(5,1fr);
+gap:5px;
+}
+button{
+height:50px;
+font-size:14px;
+border:none;
+border-radius:0;
+background:var(--btn);
+color:white;
+cursor:pointer;
+transition:none;
+}
+button:hover{background:var(--btn-hover);}
+button:active{background:var(--btn-active);}
+.operator{background:var(--accent);color:white;}
+.equal{background:var(--equal);grid-column: span 1;}
+.clear{background:var(--clear);}
+.ans{color:var(--equal);}
+h1 { border-bottom: 2px solid var(--accent); padding-bottom: 5px; }
+</style>
+</head>
+<body>
+<h1>NumberMachine</h1>
+<div class="calculator">
+<div class="mode" id="modeBtn">MODE: DEG</div>
+<input id="display" class="display" readonly>
+<div class="buttons" id="btnContainer">
+<button class="clear" data-val="AC">AC</button>
+<button data-val="DEL">DEL</button>
+<button data-val="(">(</button>
+<button data-val=")">)</button>
+<button class="operator" data-val="/">÷</button>
+<button data-val="7">7</button>
+<button data-val="8">8</button>
+<button data-val="9">9</button>
+<button class="operator" data-val="*">×</button>
+<button data-val="sin">sin</button>
+<button data-val="4">4</button>
+<button data-val="5">5</button>
+<button data-val="6">6</button>
+<button class="operator" data-val="-">−</button>
+<button data-val="cos">cos</button>
+<button data-val="1">1</button>
+<button data-val="2">2</button>
+<button data-val="3">3</button>
+<button class="operator" data-val="+">+</button>
+<button data-val="tan">tan</button>
+<button data-val="0">0</button>
+<button data-val=".">.</button>
+<button data-val="pi">π</button>
+<button data-val="^">^</button>
+<button data-val="log">log</button>
+<button data-val="sqrt">√</button>
+<button data-val="e">e</button>
+<button class="ans" data-val="ANS">ANS</button>
+<button class="equal" data-val="=">=</button>
+<button data-val="cbrt">∛</button>
+</div>
+</div>
+<script>
+const display = document.getElementById("display");
+const modeBtn = document.getElementById("modeBtn");
+let lastAnswer = 0;
+let degreeMode = true;
+let shouldReset = false;
+
+const append = (v) => {
+    if(shouldReset && !isNaN(v)) display.value = "";
+    shouldReset = false;
+    display.value += v;
+};
+
+const clearDisplay = () => display.value = "";
+const backspace = () => display.value = display.value.slice(0, -1);
+const toggleMode = () => {
+    degreeMode = !degreeMode;
+    modeBtn.innerText = `MODE: ${degreeMode ? "DEG" : "RAD"}`;
+};
+
+const calculate = () => {
+    try {
+        let result = evaluate(display.value);
+        result = parseFloat(Number(result).toPrecision(12));
+        lastAnswer = result;
+        display.value = result;
+        shouldReset = true;
+    } catch {
+        display.value = "Error";
+        shouldReset = true;
+    }
+};
+
+const evaluate = (expr) => {
+    let cleanExpr = expr.replace(/ANS/g, lastAnswer)
+                        .replace(/π|pi/g, Math.PI)
+                        .replace(/e/g, Math.E)
+                        .replace(/(\d|pi|e|\))(\()/g, "$1*(")
+                        .replace(/(\d)(pi|e|sin|cos|tan|log|sqrt|cbrt)/g, "$1*$2");
+    
+    let tokens = cleanExpr.match(/(ANS|pi|e|\d+\.?\d*|sin|cos|tan|log|sqrt|cbrt|\+|\-|\*|\/|\^|\(|\))/g);
+    if (!tokens) return 0;
+
+    let output = [];
+    let stack = [];
+    const precedence = {"+":1,"-":1,"*":2,"/":2,"^":3,"u-":4};
+    const functions = ["sin","cos","tan","log","sqrt","cbrt"];
+
+    tokens.forEach((token, i) => {
+        if (!isNaN(token)) output.push(parseFloat(token));
+        else if (functions.includes(token)) stack.push(token);
+        else if (token === "-" && (i === 0 || ["(","+","-","*","/","^"].includes(tokens[i-1]))) stack.push("u-");
+        else if (token in precedence) {
+            while (stack.length) {
+                let top = stack[stack.length-1];
+                if (top in precedence && (precedence[top] >= precedence[token] && !(token === "^" && precedence[top] === precedence[token]))) {
+                    output.push(stack.pop());
+                } else break;
+            }
+            stack.push(token);
+        } else if (token === "(") stack.push(token);
+        else if (token === ")") {
+            while (stack.length && stack[stack.length-1] !== "(") output.push(stack.pop());
+            stack.pop();
+            if (functions.includes(stack[stack.length-1])) output.push(stack.pop());
+        }
+    });
+    while (stack.length) output.push(stack.pop());
+
+    let resStack = [];
+    output.forEach(t => {
+        if (typeof t === "number") resStack.push(t);
+        else if (t === "u-") resStack.push(-resStack.pop());
+        else if (["+","-","*","/","^"].includes(t)) {
+            let b = resStack.pop(), a = resStack.pop();
+            if(t==="+") resStack.push(a+b);
+            if(t==="-") resStack.push(a-b);
+            if(t==="*") resStack.push(a*b);
+            if(t==="/") resStack.push(a/b);
+            if(t==="^") resStack.push(Math.pow(a,b));
+        } else {
+            let a = resStack.pop();
+            if (degreeMode && ["sin","cos","tan"].includes(t)) a = a * Math.PI / 180;
+            if(t==="sin") resStack.push(Math.sin(a));
+            if(t==="cos") resStack.push(Math.cos(a));
+            if(t==="tan") resStack.push(Math.tan(a));
+            if(t==="log") resStack.push(Math.log10(a));
+            if(t==="sqrt") resStack.push(Math.sqrt(a));
+            if(t==="cbrt") resStack.push(Math.cbrt(a));
+        }
+    });
+    return resStack[0];
+};
+
+document.getElementById("btnContainer").addEventListener("click", (e) => {
+    if (!e.target.matches("button")) return;
+    const val = e.target.dataset.val;
+    if (val === "=") calculate();
+    else if (val === "AC") clearDisplay();
+    else if (val === "DEL") backspace();
+    else append(val);
+});
+
+modeBtn.addEventListener("click", toggleMode);
+
+window.addEventListener("keydown", (e) => {
+    if ((e.key >= "0" && e.key <= "9") || ["+","-","*","/","^",".","(",")"].includes(e.key)) append(e.key);
+    if (e.key === "Enter") calculate();
+    if (e.key === "Backspace") backspace();
+    if (e.key === "Escape") clearDisplay();
+});
+</script>
+</body>
+</html>
+<!--The only reason I made this website was to leave my stain on the internet for all of eternity.I hope it worked.I worked hard for this calculator.Eitherway..whether next big thing or not..It is here.Forever.-->
